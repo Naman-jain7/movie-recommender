@@ -6,7 +6,9 @@ import os
 # CONFIG
 # =============================
 API_BASE = os.getenv('API_BASE', 'http://localhost:8082')
-TMDB_IMG = "https://image.tmdb.org/t/p/w500"
+# TMDB_IMG = "https://image.tmdb.org/t/p/w500"
+TMDB_IMG = os.getenv("TMDB_IMG_500")
+
 
 st.set_page_config(page_title="Movie Recommender", page_icon="🎬", layout="wide")
 
