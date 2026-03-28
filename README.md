@@ -10,9 +10,17 @@
 
 ### Run FastAPI Server
 
+```bash
+uvicorn main:app --port 8082 --reload
+```
+
 ---
 
-### Expose Server via Ngrok (for WhatsApp integration)
+### Run Streamlit Server
+
+```bash
+streamlit run app.py --server.port 8081
+```
 
 ---
 
@@ -43,6 +51,16 @@
 ---
 
 ## Installation
+```bash
+git clone <repo-url>
+cd movie-recommender
+
+python -m venv venv
+source venv/bin/activate   # On Windows: venv\Scripts\activate
+
+pip install -r requirements.txt
+```
+Set up environment variables (`.env`):
 
 ---
 
