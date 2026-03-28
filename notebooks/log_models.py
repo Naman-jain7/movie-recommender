@@ -1,7 +1,5 @@
 import dagshub
 import mlflow
-import mlflow.tensorflow
-import tensorflow as tf
 import os
 from dotenv import load_dotenv
 
@@ -13,47 +11,22 @@ REPO_NAME = os.getenv("DAGSHUB_REPO_NAME")
 dagshub.init(repo_owner=REPO_OWNER, repo_name=REPO_NAME, mlflow=True)
 
 
-def log_df_model():
-    MODEL_PATH = "models/df.pkl"
-    if not os.path.exists(MODEL_PATH):
-        raise FileNotFoundError(f"Model file not found at {MODEL_PATH}")
-
-    mlflow.log_artifact(MODEL_PATH)
-    print("Logged df.pkl to Dagshub")
-
-
-def log_indices_model():
-    MODEL_PATH = "models/indices.pkl"
-    if not os.path.exists(MODEL_PATH):
-        raise FileNotFoundError(f"Model file not found at {MODEL_PATH}")
-
-    mlflow.log_artifact(MODEL_PATH)
-    print("Logged indices.pkl to Dagshub")
-
-
-def log_tfidf_model():
-    MODEL_PATH = "models/tfidf.pkl"
-    if not os.path.exists(MODEL_PATH):
-        raise FileNotFoundError(f"Model file not found at {MODEL_PATH}")
-
-    mlflow.log_artifact(MODEL_PATH)
-    print("Logged tfidf.pkl to Dagshub")
-
-
-def log_tfidf_matrix_model():
-    MODEL_PATH = "models/tfidf_matrix.pkl"
-    if not os.path.exists(MODEL_PATH):
-        raise FileNotFoundError(f"Model file not found at {MODEL_PATH}")
-
-    mlflow.log_artifact(MODEL_PATH)
-    print("Logged tfidf_matrix.pkl to Dagshub")
-
-
 def log_all_models():
-    log_df_model()
-    log_indices_model()
-    log_tfidf_model()
-    log_tfidf_matrix_model()
+    model_paths = [
+        "models/df.pkl",
+        "models/indices.pkl",
+        "models/tfidf.pkl",
+        "models/tfidf_matrix.pkl",
+    ]
+
+    with mlflow.start_run(run_name="all_models_run"):
+        for path in model_paths:
+            if not os.path.exists(path):
+                raise FileNotFoundError(f"Model file not found at {path}")
+
+            mlflow.log_artifact(path, artifact_path="models")
+            print(f"Logged {os.path.basename(path)}")
+
     print("All models logged successfully!")
 
 
