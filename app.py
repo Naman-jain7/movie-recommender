@@ -1,10 +1,11 @@
 import requests
 import streamlit as st
+import os
 
 # =============================
 # CONFIG
 # =============================
-API_BASE = "http://127.0.0.1:8081"
+API_BASE = os.getenv('API_BASE', 'http://localhost:8082')
 TMDB_IMG = "https://image.tmdb.org/t/p/w500"
 
 st.set_page_config(page_title="Movie Recommender", page_icon="🎬", layout="wide")
@@ -95,7 +96,8 @@ def poster_grid(cards, cols=6, key_prefix="grid"):
 
             with colset[c]:
                 if poster:
-                    st.image(poster, use_column_width=True)
+                    # st.image(poster, use_column_width=True)
+                    st.image(poster)
                 else:
                     st.write("🖼️ No poster")
 
@@ -267,7 +269,7 @@ if st.session_state.view == "home":
         st.stop()
 
     # HOME FEED MODE
-    st.markdown(f"### 🏠 Home — {home_category.replace('_',' ').title()}")
+    st.markdown(f"### 🏠 Home — {home_category.replace('_', ' ').title()}")
 
     home_cards, err = api_get_json(
         "/home", params={"category": home_category, "limit": 24}
@@ -309,14 +311,15 @@ elif st.session_state.view == "details":
     with left:
         st.markdown("<div class='card'>", unsafe_allow_html=True)
         if data.get("poster_url"):
-            st.image(data["poster_url"], use_column_width=True)
+            st.image(data["poster_url"])
+            # st.image(data["poster_url"], use_column_width=True)
         else:
             st.write("🖼️ No poster")
         st.markdown("</div>", unsafe_allow_html=True)
 
     with right:
         st.markdown("<div class='card'>", unsafe_allow_html=True)
-        st.markdown(f"## {data.get('title','')}")
+        st.markdown(f"## {data.get('title', '')}")
         release = data.get("release_date") or "-"
         genres = ", ".join([g["name"] for g in data.get("genres", [])]) or "-"
         st.markdown(
@@ -332,7 +335,8 @@ elif st.session_state.view == "details":
 
     if data.get("backdrop_url"):
         st.markdown("#### Backdrop")
-        st.image(data["backdrop_url"], use_column_width=True)
+        st.image(data["backdrop_url"])
+        # st.image(data["backdrop_url"], use_column_width=True)
 
     st.divider()
     st.markdown("### ✅ Recommendations")

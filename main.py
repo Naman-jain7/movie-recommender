@@ -14,10 +14,13 @@ from dotenv import load_dotenv
 load_dotenv()
 
 TMDB_API_KEY = os.getenv("TMDB_API_KEY")
+TMDB_BASE = os.getenv("TMDB_BASE")
+TMDB_IMG_500 = os.getenv('TMDB_IMG_500')
 
-TMDB_BASE = "https://api.themoviedb.org/3"
-
-TMDB_IMG_500 = "https://image.tmdb.org/t/p/w500"
+HEADERS = {
+    "User-Agent": "Movie-Recommender-App/3.0",
+    "Accept": "application/json"
+}
 
 if not TMDB_API_KEY:
     # Don't crash import-time in production if you prefer; but for you better fail early:
@@ -109,12 +112,15 @@ async def tmdb_get(path: str, params: Dict[str, Any]) -> Dict[str, Any]:
     q["api_key"] = TMDB_API_KEY
 
     try:
-        async with httpx.AsyncClient(timeout=20) as client:
+        # Explicitly use HTTP/1.1 as HTTP/2 can sometimes cause ConnectError('') on certain systems
+        async with httpx.AsyncClient(timeout=20, headers=HEADERS, follow_redirects=True, http2=False) as client:
             r = await client.get(f"{TMDB_BASE}{path}", params=q)
     except httpx.RequestError as e:
+        # Log the full error to stdout for the developer to see in the terminal
+        print(f"DEBUG: TMDB Request error: {e}")
         raise HTTPException(
             status_code=502,
-            detail=f"TMDB request error: {type(e).__name__} | {repr(e)}",
+            detail=f"TMDB request error: {type(e).__name__} | {str(e)}",
         )
 
     if r.status_code != 200:
@@ -125,9 +131,7 @@ async def tmdb_get(path: str, params: Dict[str, Any]) -> Dict[str, Any]:
     return r.json()
 
 
-async def tmdb_cards_from_results(
-    results: List[dict], limit: int = 20
-) -> List[TMDBMovieCard]:
+async def tmdb_cards_from_results(results: List[dict], limit: int = 20) -> List[TMDBMovieCard]:
     out: List[TMDBMovieCard] = []
     for m in (results or [])[:limit]:
         out.append(
@@ -218,9 +222,7 @@ def get_local_idx_by_title(title: str) -> int:
     )
 
 
-def tfidf_recommend_titles(
-    query_title: str, top_n: int = 10
-) -> List[Tuple[str, float]]:
+def tfidf_recommend_titles(query_title: str, top_n: int = 10) -> List[Tuple[str, float]]:
     """
     Returns list of (title, score) from local df using cosine similarity on TF-IDF matrix.
     Safe against missing columns/rows.
@@ -306,17 +308,29 @@ def load_pickles():
 # =========================
 # ROUTES
 # =========================
+@app.get("/")
+def read_root():
+    return {"message": "Movie Recommender API is running", "TMDB_BASE": TMDB_BASE}
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "TMDB_BASE": TMDB_BASE}
+
+
+@app.get("/debug/test_net")
+async def test_net():
+    try:
+        async with httpx.AsyncClient(timeout=10, http2=False) as client:
+            r = await client.get("https://www.google.com")
+            return {"status": r.status_code, "text_len": len(r.text)}
+    except Exception as e:
+        return {"error": str(e), "type": type(e).__name__}
 
 
 # ---------- HOME FEED (TMDB) ----------
 @app.get("/home", response_model=List[TMDBMovieCard])
-async def home(
-    category: str = Query("popular"),
-    limit: int = Query(24, ge=1, le=50),
-):
+async def home(category: str = Query("popular"),limit: int = Query(24, ge=1, le=50),):
     """
     Home feed for Streamlit (posters).
     category:
@@ -342,10 +356,7 @@ async def home(
 
 # ---------- TMDB KEYWORD SEARCH (MULTIPLE RESULTS) ----------
 @app.get("/tmdb/search")
-async def tmdb_search(
-    query: str = Query(..., min_length=1),
-    page: int = Query(1, ge=1, le=10),
-):
+async def tmdb_search(query: str = Query(..., min_length=1),page: int = Query(1, ge=1, le=10),):
     """
     Returns RAW TMDB shape with 'results' list.
     Streamlit will use it for:
