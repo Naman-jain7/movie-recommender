@@ -1,13 +1,17 @@
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv(override=True)
+
 import requests
 import streamlit as st
-import os
 
 # =============================
 # CONFIG
 # =============================
 API_BASE = os.getenv('API_BASE', 'http://localhost:8082')
-# TMDB_IMG = "https://image.tmdb.org/t/p/w500"
-TMDB_IMG = os.getenv("TMDB_IMG_500")
+TMDB_IMG = os.getenv("TMDB_IMG_500", "https://image.tmdb.org/t/p/w500")
 
 
 st.set_page_config(page_title="Movie Recommender", page_icon="🎬", layout="wide")
@@ -43,7 +47,7 @@ if qp_id:
     try:
         st.session_state.selected_tmdb_id = int(qp_id)
         st.session_state.view = "details"
-    except:
+    except:  # noqa: E722, S110
         pass
 
 
@@ -73,7 +77,7 @@ def api_get_json(path: str, params: dict | None = None):
         if r.status_code >= 400:
             return None, f"HTTP {r.status_code}: {r.text[:300]}"
         return r.json(), None
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         return None, f"Request failed: {e}"
 
 
@@ -103,9 +107,8 @@ def poster_grid(cards, cols=6, key_prefix="grid"):
                 else:
                     st.write("🖼️ No poster")
 
-                if st.button("Open", key=f"{key_prefix}_{r}_{c}_{idx}_{tmdb_id}"):
-                    if tmdb_id:
-                        goto_details(tmdb_id)
+                if st.button("Open", key=f"{key_prefix}_{r}_{c}_{idx}_{tmdb_id}") and tmdb_id:
+                    goto_details(tmdb_id)
 
                 st.markdown(
                     f"<div class='movie-title'>{title}</div>", unsafe_allow_html=True
