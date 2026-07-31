@@ -1,0 +1,28 @@
+[project]
+name = "movie-recommender"
+version = "1.0.0"
+description = ""
+requires-python = "==3.11.9"
+
+dependencies = [
+    "fastapi==0.141.1",
+    "uvicorn==0.52.0",
+    "pydantic==2.13.4",
+    "python-dotenv==1.2.2",
+    "httpx==0.28.1",
+    "streamlit==1.55.0",
+    "requests==2.33.0",
+    "pandas==2.3.3",
+    "numpy==2.4.3",
+    "scikit-learn==1.5.2",
+    "scipy==1.17.1",
+    "mlflow==3.14.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ipykernel",
+]
+
+[tool.uv]
+package = false
