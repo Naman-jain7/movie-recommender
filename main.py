@@ -1,15 +1,14 @@
 import os
 import pickle
-from typing import Optional, List, Dict, Any, Tuple
+from typing import Any
 
+import httpx
 import numpy as np
 import pandas as pd
-import httpx
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from dotenv import load_dotenv
-
 
 load_dotenv()
 
@@ -47,12 +46,12 @@ INDICES_PATH = os.path.join(BASE_DIR, "models/indices.pkl")
 TFIDF_MATRIX_PATH = os.path.join(BASE_DIR, "models/tfidf_matrix.pkl")
 TFIDF_PATH = os.path.join(BASE_DIR, "models/tfidf.pkl")
 
-df: Optional[pd.DataFrame] = None
+df: pd.DataFrame | None = None
 indices_obj: Any = None
 tfidf_matrix: Any = None
 tfidf_obj: Any = None
 
-TITLE_TO_IDX: Optional[Dict[str, int]] = None
+TITLE_TO_IDX: dict[str, int] | None = None
 
 
 # =========================
@@ -61,32 +60,32 @@ TITLE_TO_IDX: Optional[Dict[str, int]] = None
 class TMDBMovieCard(BaseModel):
     tmdb_id: int
     title: str
-    poster_url: Optional[str] = None
-    release_date: Optional[str] = None
-    vote_average: Optional[float] = None
+    poster_url: str | None = None
+    release_date: str | None = None
+    vote_average: float | None = None
 
 
 class TMDBMovieDetails(BaseModel):
     tmdb_id: int
     title: str
-    overview: Optional[str] = None
-    release_date: Optional[str] = None
-    poster_url: Optional[str] = None
-    backdrop_url: Optional[str] = None
-    genres: List[dict] = []
+    overview: str | None = None
+    release_date: str | None = None
+    poster_url: str | None = None
+    backdrop_url: str | None = None
+    genres: list[dict] = []
 
 
 class TFIDFRecItem(BaseModel):
     title: str
     score: float
-    tmdb: Optional[TMDBMovieCard] = None
+    tmdb: TMDBMovieCard | None = None
 
 
 class SearchBundleResponse(BaseModel):
     query: str
     movie_details: TMDBMovieDetails
-    tfidf_recommendations: List[TFIDFRecItem]
-    genre_recommendations: List[TMDBMovieCard]
+    tfidf_recommendations: list[TFIDFRecItem]
+    genre_recommendations: list[TMDBMovieCard]
 
 
 # =========================
@@ -96,13 +95,13 @@ def _norm_title(t: str) -> str:
     return str(t).strip().lower()
 
 
-def make_img_url(path: Optional[str]) -> Optional[str]:
+def make_img_url(path: str | None) -> str | None:
     if not path:
         return None
     return f"{TMDB_IMG_500}{path}"
 
 
-async def tmdb_get(path: str, params: Dict[str, Any]) -> Dict[str, Any]:
+async def tmdb_get(path: str, params: dict[str, Any]) -> dict[str, Any]:
     """
     Safe TMDB GET:
     - Network errors -> 502
@@ -120,7 +119,7 @@ async def tmdb_get(path: str, params: Dict[str, Any]) -> Dict[str, Any]:
         print(f"DEBUG: TMDB Request error: {e}")
         raise HTTPException(
             status_code=502,
-            detail=f"TMDB request error: {type(e).__name__} | {str(e)}",
+            detail=f"TMDB request error: {type(e).__name__} | {str(e)}",  # noqa: RUF010
         )
 
     if r.status_code != 200:
@@ -131,8 +130,8 @@ async def tmdb_get(path: str, params: Dict[str, Any]) -> Dict[str, Any]:
     return r.json()
 
 
-async def tmdb_cards_from_results(results: List[dict], limit: int = 20) -> List[TMDBMovieCard]:
-    out: List[TMDBMovieCard] = []
+async def tmdb_cards_from_results(results: list[dict], limit: int = 20) -> list[TMDBMovieCard]:
+    out: list[TMDBMovieCard] = []
     for m in (results or [])[:limit]:
         out.append(
             TMDBMovieCard(
@@ -159,7 +158,7 @@ async def tmdb_movie_details(movie_id: int) -> TMDBMovieDetails:
     )
 
 
-async def tmdb_search_movies(query: str, page: int = 1) -> Dict[str, Any]:
+async def tmdb_search_movies(query: str, page: int = 1) -> dict[str, Any]:
     """
     Raw TMDB response for keyword search (MULTIPLE results).
     Streamlit will use this for suggestions and grid.
@@ -175,7 +174,7 @@ async def tmdb_search_movies(query: str, page: int = 1) -> Dict[str, Any]:
     )
 
 
-async def tmdb_search_first(query: str) -> Optional[dict]:
+async def tmdb_search_first(query: str) -> dict | None:
     data = await tmdb_search_movies(query=query, page=1)
     results = data.get("results", [])
     return results[0] if results else None
@@ -184,14 +183,14 @@ async def tmdb_search_first(query: str) -> Optional[dict]:
 # =========================
 # TF-IDF Helpers
 # =========================
-def build_title_to_idx_map(indices: Any) -> Dict[str, int]:
+def build_title_to_idx_map(indices: Any) -> dict[str, int]:
     """
     indices.pkl can be:
     - dict(title -> index)
     - pandas Series (index=title, value=index)
     We normalize into TITLE_TO_IDX.
     """
-    title_to_idx: Dict[str, int] = {}
+    title_to_idx: dict[str, int] = {}
 
     if isinstance(indices, dict):
         for k, v in indices.items():
@@ -203,7 +202,7 @@ def build_title_to_idx_map(indices: Any) -> Dict[str, int]:
         for k, v in indices.items():
             title_to_idx[_norm_title(k)] = int(v)
         return title_to_idx
-    except Exception:
+    except Exception:  # noqa: BLE001
         # last resort: if it's a list-like etc.
         raise RuntimeError(
             "indices.pkl must be dict or pandas Series-like (with .items())"
@@ -211,7 +210,6 @@ def build_title_to_idx_map(indices: Any) -> Dict[str, int]:
 
 
 def get_local_idx_by_title(title: str) -> int:
-    global TITLE_TO_IDX
     if TITLE_TO_IDX is None:
         raise HTTPException(status_code=500, detail="TF-IDF index map not initialized")
     key = _norm_title(title)
@@ -222,12 +220,12 @@ def get_local_idx_by_title(title: str) -> int:
     )
 
 
-def tfidf_recommend_titles(query_title: str, top_n: int = 10) -> List[Tuple[str, float]]:
+def tfidf_recommend_titles(query_title: str, top_n: int = 10) -> list[tuple[str, float]]:
     """
     Returns list of (title, score) from local df using cosine similarity on TF-IDF matrix.
     Safe against missing columns/rows.
     """
-    global df, tfidf_matrix
+    global df, tfidf_matrix  # noqa: PLW0602
     if df is None or tfidf_matrix is None:
         raise HTTPException(status_code=500, detail="TF-IDF resources not loaded")
 
@@ -240,13 +238,13 @@ def tfidf_recommend_titles(query_title: str, top_n: int = 10) -> List[Tuple[str,
     # sort descending
     order = np.argsort(-scores)
 
-    out: List[Tuple[str, float]] = []
+    out: list[tuple[str, float]] = []
     for i in order:
         if int(i) == int(idx):
             continue
         try:
             title_i = str(df.iloc[int(i)]["title"])
-        except Exception:
+        except Exception:  # noqa: BLE001, S112
             continue
         out.append((title_i, float(scores[int(i)])))
         if len(out) >= top_n:
@@ -254,7 +252,7 @@ def tfidf_recommend_titles(query_title: str, top_n: int = 10) -> List[Tuple[str,
     return out
 
 
-async def attach_tmdb_card_by_title(title: str) -> Optional[TMDBMovieCard]:
+async def attach_tmdb_card_by_title(title: str) -> TMDBMovieCard | None:
     """
     Uses TMDB search by title to fetch poster for a local title.
     If not found, returns None (never crashes the endpoint).
@@ -270,7 +268,7 @@ async def attach_tmdb_card_by_title(title: str) -> Optional[TMDBMovieCard]:
             release_date=m.get("release_date"),
             vote_average=m.get("vote_average"),
         )
-    except Exception:
+    except Exception:  # noqa: BLE001
         return None
 
 
@@ -324,12 +322,12 @@ async def test_net():
         async with httpx.AsyncClient(timeout=10, http2=False) as client:
             r = await client.get("https://www.google.com")
             return {"status": r.status_code, "text_len": len(r.text)}
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         return {"error": str(e), "type": type(e).__name__}
 
 
 # ---------- HOME FEED (TMDB) ----------
-@app.get("/home", response_model=List[TMDBMovieCard])
+@app.get("/home", response_model=list[TMDBMovieCard])
 async def home(category: str = Query("popular"),limit: int = Query(24, ge=1, le=50),):
     """
     Home feed for Streamlit (posters).
@@ -350,7 +348,7 @@ async def home(category: str = Query("popular"),limit: int = Query(24, ge=1, le=
 
     except HTTPException:
         raise
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         raise HTTPException(status_code=500, detail=f"Home route failed: {e}")
 
 
@@ -373,7 +371,7 @@ async def movie_details_route(tmdb_id: int):
 
 
 # ---------- GENRE RECOMMENDATIONS ----------
-@app.get("/recommend/genre", response_model=List[TMDBMovieCard])
+@app.get("/recommend/genre", response_model=list[TMDBMovieCard])
 async def recommend_genre(
     tmdb_id: int = Query(...),
     limit: int = Query(18, ge=1, le=50),
@@ -439,17 +437,17 @@ async def search_bundle(
     details = await tmdb_movie_details(tmdb_id)
 
     # 1) TF-IDF recommendations (never crash endpoint)
-    tfidf_items: List[TFIDFRecItem] = []
+    tfidf_items: list[TFIDFRecItem] = []
 
-    recs: List[Tuple[str, float]] = []
+    recs: list[tuple[str, float]] = []
     try:
         # try local dataset by TMDB title
         recs = tfidf_recommend_titles(details.title, top_n=tfidf_top_n)
-    except Exception:
+    except Exception:  # noqa: BLE001
         # fallback to user query
         try:
             recs = tfidf_recommend_titles(query, top_n=tfidf_top_n)
-        except Exception:
+        except Exception:  # noqa: BLE001
             recs = []
 
     for title, score in recs:
@@ -457,7 +455,7 @@ async def search_bundle(
         tfidf_items.append(TFIDFRecItem(title=title, score=score, tmdb=card))
 
     # 2) Genre recommendations (TMDB discover by first genre)
-    genre_recs: List[TMDBMovieCard] = []
+    genre_recs: list[TMDBMovieCard] = []
     if details.genres:
         genre_id = details.genres[0]["id"]
         discover = await tmdb_get(

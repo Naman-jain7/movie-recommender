@@ -9,7 +9,7 @@ A content-based movie recommendation system that suggests similar movies based o
 ### Run FastAPI Server
 
 ```bash
-uvicorn main:app --port 8082 --reload
+uvicorn main:app --port 8082
 ```
 
 ---
@@ -45,7 +45,7 @@ Movie-Recommender/
 │   ├── tfidf.pkl          # TF-IDF vectorizer
 │   └── tfidf_matrix.pkl  # Pre-computed TF-IDF matrix
 ├── data/
-│   └── movies_metadata.csv # Raw movie dataset
+│   └── movies.csv # Raw movie dataset
 └── notebooks/
     └── main.ipynb         # Model training notebook
 ```
@@ -76,7 +76,7 @@ Movie-Recommender/
   - Special character removal (regex: `[^a-zA-Z\s]`)
   - Stopword removal (NLTK)
   - Lemmatization (WordNetLemmatizer)
-- **Dataset**: ~45,000 movies from movies_metadata.csv
+- **Dataset**: ~45,000 movies from movies.csv
 
 ---
 
